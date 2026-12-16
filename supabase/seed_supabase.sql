@@ -145,7 +145,7 @@ INSERT INTO applications (application_id, application_name, application_url, app
     -- Aplikasi pusat: SIKUANSING dimiliki khusus oleh admin.hub.
     ('a1401401-0000-4000-8000-000000000001', 'sikuansing', '/sikuansing/login', 'Pusat Administrasi dan Pengelolaan Aplikasi BPS Kabupaten Kuantan Singingi', NOW(), NOW()),
     -- Aplikasi operasional: Sijalur.
-    ('5b6993d1-7fb7-4080-b021-45a66307e843', 'sijalur', 'sikuansin.vercel.app/sijalur', 'Aplikasi Dokumentasi Lembur', NOW(), NOW())
+    ('5b6993d1-7fb7-4080-b021-45a66307e843', 'sijalur', '/sijalur', 'Aplikasi Dokumentasi Lembur', NOW(), NOW())
 ON CONFLICT DO NOTHING;
 
 
