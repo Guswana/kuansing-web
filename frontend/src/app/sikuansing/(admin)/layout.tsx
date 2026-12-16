@@ -3,32 +3,10 @@ import Link from "next/link";
 
 import { requireAdminHub } from "@/lib/sikuansing/session";
 import { logoutAdminHub } from "@/lib/sikuansing/logout";
+import AdminNavigation from "@/components/sikuansing/AdminNavigation";
 
 // Mengizinkan route admin menunggu data runtime.
 export const instant = false;
-
-const navigation = [
-  {
-    label: "Dashboard",
-    href: "/sikuansing/dashboard",
-    icon: "▦",
-  },
-  {
-    label: "Aplikasi",
-    href: "/sikuansing/aplikasi",
-    icon: "▣",
-  },
-  {
-    label: "Pengguna",
-    href: "/sikuansing/pengguna",
-    icon: "♙",
-  },
-  {
-    label: "Log Aktivitas",
-    href: "/sikuansing/log-aktivitas",
-    icon: "◷",
-  },
-];
 
 export default async function AdminLayout({
   children,
@@ -60,22 +38,7 @@ export default async function AdminLayout({
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 space-y-2 px-4 py-6">
-            <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-blue-200">
-              Menu Utama
-            </p>
-
-            {navigation.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-blue-100 transition-colors hover:bg-[var(--bps-blue)] hover:text-white"
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <AdminNavigation />
 
           {/* User and Logout */}
           <div className="border-t border-white/10 p-4">

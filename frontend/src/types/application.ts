@@ -29,3 +29,22 @@ export interface Application {
   icon: string;
   source: ApplicationSource;
 }
+
+export interface ApplicationListItem {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  icon?: string;
+  source: "database" | "central";
+
+  created_at: string | null;
+  updated_at: string | null;
+
+  admin_name: string | null;
+  total_users: number;
+}
+
+export interface ApplicationManagementData {
+  applications: ApplicationListItem[];
+}
