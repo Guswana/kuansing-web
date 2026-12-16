@@ -1,12 +1,19 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import { useRouter } from "next/navigation";
 
 import {
   createUser,
   updateUser,
   deleteUser,
+  getEmployeeApplicationPermissions,
+  saveEmployeeApplicationPermissions,
 } from "@/lib/sikuansing/users";
 
 import type {
@@ -15,6 +22,7 @@ import type {
   UserManagementData,
   UserRole,
   UserStatus,
+  EmployeeApplicationPermission,
 } from "@/types/user";
 
 interface Props {
@@ -31,6 +39,11 @@ const emptyForm: UserFormPayload = {
   golongan_id: "",
   password: "",
 };
+
+const ITEMS_PER_PAGE = 15;
+
+const inputClassName =
+  "w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";
 
 function roleLabel(role: UserRole) {
   switch (role) {
@@ -50,6 +63,18 @@ function statusLabel(status: UserStatus) {
 }
 
 export default function UserManagement({ initialData }: Props) {
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const [deleteTarget, setDeleteTarget] = useState<UserListItem | null>(null);
+  const [permissionTarget, setPermissionTarget] = useState<UserListItem | null>(null);
+  const [permissionRows, setPermissionRows] = useState<EmployeeApplicationPermission[]>([]);
+  const [permissionLoading, setPermissionLoading] = useState(false);
+
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
   const router = useRouter();
 
   const [users, setUsers] = useState(initialData.users);
@@ -86,6 +111,61 @@ export default function UserManagement({ initialData }: Props) {
     });
   }, [users, search]);
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredUsers.length / ITEMS_PER_PAGE)
+  );
+
+  const paginatedUsers = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+
+    return filteredUsers.slice(
+      startIndex,
+      startIndex + ITEMS_PER_PAGE
+    );
+  }, [filteredUsers, currentPage]);
+
+  const startItem =
+    filteredUsers.length === 0
+      ? 0
+      : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+
+  const endItem = Math.min(
+    currentPage * ITEMS_PER_PAGE,
+    filteredUsers.length
+  );
+
+  useEffect(() => {
+    setUsers(initialData.users);
+  }, [initialData.users]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = setTimeout(() => {
+      setToast(null);
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  function showToast(
+    type: "success" | "error",
+    message: string
+  ) {
+    setToast({ type, message });
+  }
+
   function openCreateForm() {
     setEditingUser(null);
 
@@ -105,31 +185,17 @@ export default function UserManagement({ initialData }: Props) {
 
     setEditingUser(user);
 
-    const employee = initialData.users.find(
-      (item) => item.user_id === user.user_id
-    );
-
     setForm({
       user_id: user.user_id,
       user_name: user.user_name,
       user_status: user.user_status,
+
       nip: user.pegawai.nip,
       nama_lengkap: user.pegawai.nama_lengkap,
 
-      pangkat_id:
-        initialData.pangkat.find(
-          (item) => item.nama === employee?.pegawai?.pangkat
-        )?.id ?? "",
-
-      jabatan_id:
-        initialData.jabatan.find(
-          (item) => item.nama === employee?.pegawai?.jabatan
-        )?.id ?? "",
-
-      golongan_id:
-        initialData.golongan.find(
-          (item) => item.nama === employee?.pegawai?.golongan
-        )?.id ?? "",
+      pangkat_id: user.pegawai.pangkat_id,
+      jabatan_id: user.pegawai.jabatan_id,
+      golongan_id: user.pegawai.golongan_id,
 
       password: "",
     });
@@ -143,48 +209,219 @@ export default function UserManagement({ initialData }: Props) {
     setMessage("");
 
     startTransition(async () => {
-      const result = editingUser
-        ? await updateUser(form)
-        : await createUser(form);
+      try {
+        const result = editingUser
+          ? await updateUser(form)
+          : await createUser(form);
 
-      setMessage(result.message);
+        if (!result.success) {
+          showToast("error", result.message);
+          return;
+        }
 
-      if (result.success) {
+        showToast("success", result.message);
+
         setShowForm(false);
         setEditingUser(null);
         setForm(emptyForm);
 
         router.refresh();
+      } catch (error) {
+        console.error(error);
+
+        showToast(
+          "error",
+          error instanceof Error
+            ? error.message
+            : "Terjadi kesalahan saat menyimpan data."
+        );
       }
     });
   }
 
-  function handleDelete(user: UserListItem) {
+  function openDeleteConfirmation(user: UserListItem) {
     if (user.user_role !== "pegawai") return;
 
-    const confirmed = window.confirm(
-      `Apakah Anda yakin ingin menghapus pengguna ${user.user_name}?`
-    );
+    setDeleteTarget(user);
+  }
 
-    if (!confirmed) return;
+  function handleDelete() {
+    if (!deleteTarget) return;
+
+    const user = deleteTarget;
 
     startTransition(async () => {
-      const result = await deleteUser(user.user_id);
+      try {
+        const result = await deleteUser(user.user_id);
 
-      setMessage(result.message);
+        if (!result.success) {
+          showToast("error", result.message);
+          return;
+        }
 
-      if (result.success) {
+        showToast("success", result.message);
+
         setUsers((current) =>
           current.filter((item) => item.user_id !== user.user_id)
         );
 
+        setDeleteTarget(null);
+
         router.refresh();
+      } catch (error) {
+        console.error(error);
+
+        showToast(
+          "error",
+          error instanceof Error
+            ? error.message
+            : "Terjadi kesalahan saat menghapus pengguna."
+        );
       }
+    });
+}
+
+  async function openPermissionManager(user: UserListItem) {
+    if (user.user_role !== "pegawai") return;
+    setPermissionTarget(user);
+    setPermissionRows([]);
+    setPermissionLoading(true);
+    try {
+      const rows = await getEmployeeApplicationPermissions(user.user_id);
+      setPermissionRows(rows);
+    } catch (error) {
+      setPermissionTarget(null);
+      showToast("error", error instanceof Error ? error.message : "Gagal memuat izin aplikasi.");
+    } finally {
+      setPermissionLoading(false);
+    }
+  }
+
+  function changePermission(
+    applicationId: string,
+    field: "application_permission_access" | "application_permission_admin",
+    checked: boolean
+  ) {
+    setPermissionRows((current) => current.map((row) => {
+      if (row.application_id !== applicationId) return row;
+      if (field === "application_permission_access") {
+        return {
+          ...row,
+          application_permission_access: checked ? "active" : "non_active",
+          application_permission_admin: checked ? row.application_permission_admin : "non_active",
+        };
+      }
+      return {
+        ...row,
+        application_permission_admin: checked ? "active" : "non_active",
+        application_permission_access: checked ? "active" : row.application_permission_access,
+      };
+    }));
+  }
+
+  function handleSavePermissions() {
+    if (!permissionTarget) return;
+    startTransition(async () => {
+      const result = await saveEmployeeApplicationPermissions(
+        permissionTarget.user_id,
+        permissionRows.map((row) => ({
+          application_id: row.application_id,
+          application_permission_access: row.application_permission_access,
+          application_permission_admin: row.application_permission_admin,
+        }))
+      );
+      if (!result.success) {
+        showToast("error", result.message);
+        return;
+      }
+      showToast("success", result.message);
+      setPermissionTarget(null);
+      router.refresh();
     });
   }
 
   return (
     <div className="space-y-6">
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed right-5 top-5 z-[100] w-[calc(100%-2.5rem)] max-w-sm animate-in slide-in-from-top-3 fade-in duration-300">
+          <div
+            className={`flex items-start gap-3 rounded-xl border bg-white p-4 shadow-xl ${
+              toast.type === "success"
+                ? "border-green-200"
+                : "border-red-200"
+            }`}
+          >
+            <div
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                toast.type === "success"
+                  ? "bg-green-100 text-green-600"
+                  : "bg-red-100 text-red-600"
+              }`}
+            >
+              {toast.type === "success" ? (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  className="h-5 w-5"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="m5 12 4 4L19 6"
+                  />
+                </svg>
+              ) : (
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-5 w-5"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v4m0 4h.01M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"
+                  />
+                </svg>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p
+                className={`text-sm font-bold ${
+                  toast.type === "success"
+                    ? "text-green-700"
+                    : "text-red-700"
+                }`}
+              >
+                {toast.type === "success"
+                  ? "Berhasil"
+                  : "Terjadi Kesalahan"}
+              </p>
+
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                {toast.message}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-lg leading-none text-slate-400 transition hover:text-slate-700"
+              aria-label="Tutup notifikasi"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -199,8 +436,10 @@ export default function UserManagement({ initialData }: Props) {
         </div>
 
         <button
+          type="button"
+          disabled={isPending}
           onClick={openCreateForm}
-          className="rounded-lg bg-[var(--bps-blue)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--bps-navy)]"
+          className="rounded-lg bg-[var(--bps-blue)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--bps-navy)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           + Tambah Pegawai
         </button>
@@ -278,7 +517,7 @@ export default function UserManagement({ initialData }: Props) {
 
             <tbody className="divide-y divide-slate-100">
 
-              {filteredUsers.map((user) => {
+              {paginatedUsers.map((user) => {
                 const isEmployee = user.user_role === "pegawai";
 
                 return (
@@ -344,8 +583,17 @@ export default function UserManagement({ initialData }: Props) {
                           </button>
 
                           <button
+                            type="button"
                             disabled={isPending}
-                            onClick={() => handleDelete(user)}
+                            onClick={() => openPermissionManager(user)}
+                            className="rounded-md bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            Izin Aplikasi
+                          </button>
+
+                          <button
+                            disabled={isPending}
+                            onClick={() => openDeleteConfirmation(user)}
                             className="rounded-md bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"
                           >
                             Hapus
@@ -380,6 +628,228 @@ export default function UserManagement({ initialData }: Props) {
         </div>
       </div>
 
+      {/* Pagination */}
+      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+
+        {/* Information */}
+        <p className="text-sm text-slate-500">
+          Menampilkan{" "}
+          <span className="font-semibold text-slate-800">
+            {startItem}-{endItem}
+          </span>{" "}
+          dari{" "}
+          <span className="font-semibold text-slate-800">
+            {filteredUsers.length}
+          </span>{" "}
+          pengguna
+        </p>
+
+        {/* Navigation */}
+        <div className="flex items-center justify-between gap-2 sm:justify-end">
+
+          <button
+            type="button"
+            disabled={currentPage === 1}
+            onClick={() =>
+              setCurrentPage((page) => Math.max(1, page - 1))
+            }
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Sebelumnya
+          </button>
+
+          <div className="flex items-center gap-1">
+
+            {Array.from(
+              { length: totalPages },
+              (_, index) => index + 1
+            )
+              .filter((page) => {
+                return (
+                  page === 1 ||
+                  page === totalPages ||
+                  Math.abs(page - currentPage) <= 1
+                );
+              })
+              .map((page, index, pages) => {
+                const previousPage = pages[index - 1];
+
+                return (
+                  <div key={page} className="flex items-center gap-1">
+
+                    {previousPage && page - previousPage > 1 && (
+                      <span className="px-1 text-slate-400">
+                        ...
+                      </span>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage(page)}
+                      className={`h-9 min-w-9 rounded-lg px-3 text-sm font-semibold transition ${
+                        currentPage === page
+                          ? "bg-[var(--bps-blue)] text-white shadow-sm"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {page}
+                    </button>
+
+                  </div>
+                );
+              })}
+
+          </div>
+
+          <button
+            type="button"
+            disabled={currentPage === totalPages}
+            onClick={() =>
+              setCurrentPage((page) =>
+                Math.min(totalPages, page + 1)
+              )
+            }
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Berikutnya
+          </button>
+
+        </div>
+      </div>
+
+      {/* Application Permission Modal */}
+      {permissionTarget && (
+        <div className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div className="my-auto w-full max-w-3xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
+              <div>
+                <h2 className="text-lg font-bold text-[var(--bps-navy)]">Pengaturan Izin Aplikasi</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {permissionTarget.pegawai?.nama_lengkap ?? permissionTarget.user_name} · NIP {permissionTarget.pegawai?.nip ?? "-"}
+                </p>
+              </div>
+              <button type="button" disabled={isPending} onClick={() => setPermissionTarget(null)} className="text-xl text-slate-400 hover:text-slate-700 disabled:opacity-50" aria-label="Tutup">×</button>
+            </div>
+
+            <div className="max-h-[65vh] overflow-y-auto p-6">
+              <div className="mb-4 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-xs leading-relaxed text-blue-800">
+                Admin Hub mengatur akses dan hak Admin Aplikasi. Jika akses aplikasi dinonaktifkan, hak Admin Aplikasi otomatis dinonaktifkan. Role utama pegawai tetap Pegawai.
+              </div>
+              {permissionLoading ? (
+                <div className="py-12 text-center text-sm text-slate-500">Memuat daftar aplikasi...</div>
+              ) : permissionRows.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-300 py-12 text-center text-sm text-slate-500">Belum ada aplikasi selain SIKUANSING yang terdaftar.</div>
+              ) : (
+                <div className="space-y-3">
+                  {permissionRows.map((row) => (
+                    <div key={row.application_id} className="rounded-xl border border-slate-200 p-4">
+                      <div className="mb-3">
+                        <h3 className="font-semibold text-slate-800">{row.application_name}</h3>
+                        {row.application_description && <p className="mt-1 text-xs text-slate-500">{row.application_description}</p>}
+                        {row.application_url && <p className="mt-1 break-all text-xs text-slate-400">{row.application_url}</p>}
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3">
+                          <span><span className="block text-sm font-medium text-slate-700">Akses Aplikasi</span><span className="text-xs text-slate-500">Pegawai dapat membuka aplikasi</span></span>
+                          <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={row.application_permission_access === "active"} onChange={(e) => changePermission(row.application_id, "application_permission_access", e.target.checked)} />
+                        </label>
+                        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-3">
+                          <span><span className="block text-sm font-medium text-slate-700">Admin Aplikasi</span><span className="text-xs text-slate-500">Pegawai dapat mengelola aplikasi</span></span>
+                          <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={row.application_permission_admin === "active"} onChange={(e) => changePermission(row.application_id, "application_permission_admin", e.target.checked)} />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+              <button type="button" disabled={isPending} onClick={() => setPermissionTarget(null)} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Batal</button>
+              <button type="button" disabled={isPending || permissionLoading || permissionRows.length === 0} onClick={handleSavePermissions} className="rounded-lg bg-[var(--bps-blue)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--bps-navy)] disabled:cursor-not-allowed disabled:opacity-50">{isPending ? "Menyimpan..." : "Simpan Izin"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md animate-in zoom-in-95 fade-in duration-200 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+
+            {/* Icon */}
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                className="h-7 w-7"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-5 4v6m4-6v6"
+                />
+              </svg>
+            </div>
+
+            {/* Content */}
+            <div className="mt-5 text-center">
+              <h2 className="text-lg font-bold text-slate-800">
+                Hapus Pengguna?
+              </h2>
+
+              <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                Apakah Anda yakin ingin menghapus akun berikut?
+              </p>
+            </div>
+
+            {/* User Information */}
+            <div className="mt-5 rounded-xl border border-red-100 bg-red-50 p-4">
+              <p className="font-semibold text-slate-800">
+                {deleteTarget.pegawai?.nama_lengkap ?? deleteTarget.user_name}
+              </p>
+
+              <p className="mt-1 text-sm text-slate-600">
+                Username: @{deleteTarget.user_name}
+              </p>
+
+              <p className="text-sm text-slate-600">
+                NIP: {deleteTarget.pegawai?.nip ?? "-"}
+              </p>
+            </div>
+
+            <p className="mt-4 text-center text-xs leading-relaxed text-red-600">
+              Tindakan ini tidak dapat dibatalkan. Data akun dan detail pegawai yang terkait akan dihapus.
+            </p>
+
+            {/* Actions */}
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal
+              </button>
+
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleDelete}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isPending ? "Menghapus..." : "Ya, Hapus"}
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
       {/* Form modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
@@ -401,8 +871,10 @@ export default function UserManagement({ initialData }: Props) {
               </div>
 
               <button
+                type="button"
+                disabled={isPending}
                 onClick={() => setShowForm(false)}
-                className="text-xl text-slate-400 hover:text-slate-700"
+                className="text-xl text-slate-400 hover:text-slate-700 disabled:opacity-50"
               >
                 ×
               </button>
@@ -420,7 +892,7 @@ export default function UserManagement({ initialData }: Props) {
                     onChange={(e) =>
                       setForm({ ...form, user_name: e.target.value })
                     }
-                    className="form-input"
+                    className={inputClassName}
                   />
                 </FormField>
 
@@ -431,7 +903,7 @@ export default function UserManagement({ initialData }: Props) {
                     onChange={(e) =>
                       setForm({ ...form, nip: e.target.value })
                     }
-                    className="form-input"
+                    className={inputClassName}
                   />
                 </FormField>
 
@@ -443,7 +915,7 @@ export default function UserManagement({ initialData }: Props) {
                       onChange={(e) =>
                         setForm({ ...form, nama_lengkap: e.target.value })
                       }
-                      className="form-input"
+                      className={inputClassName}
                     />
                   </FormField>
                 </div>
@@ -455,7 +927,7 @@ export default function UserManagement({ initialData }: Props) {
                     onChange={(e) =>
                       setForm({ ...form, pangkat_id: e.target.value })
                     }
-                    className="form-input"
+                    className={inputClassName}
                   >
                     <option value="">Pilih pangkat</option>
 
@@ -474,7 +946,7 @@ export default function UserManagement({ initialData }: Props) {
                     onChange={(e) =>
                       setForm({ ...form, jabatan_id: e.target.value })
                     }
-                    className="form-input"
+                    className={inputClassName}
                   >
                     <option value="">Pilih jabatan</option>
 
@@ -493,7 +965,7 @@ export default function UserManagement({ initialData }: Props) {
                     onChange={(e) =>
                       setForm({ ...form, golongan_id: e.target.value })
                     }
-                    className="form-input"
+                    className={inputClassName}
                   >
                     <option value="">Pilih golongan</option>
 
@@ -514,7 +986,7 @@ export default function UserManagement({ initialData }: Props) {
                         user_status: e.target.value as UserStatus,
                       })
                     }
-                    className="form-input"
+                    className={inputClassName}
                   >
                     <option value="active">Aktif</option>
                     <option value="non_active">Nonaktif</option>
@@ -537,7 +1009,7 @@ export default function UserManagement({ initialData }: Props) {
                           ? "Kosongkan jika tidak ingin mengubah password"
                           : "Minimal 8 karakter"
                       }
-                      className="form-input"
+                      className={inputClassName}
                     />
                   </FormField>
                 </div>
@@ -554,8 +1026,9 @@ export default function UserManagement({ initialData }: Props) {
 
                   <button
                     type="button"
+                    disabled={isPending}
                     onClick={() => setShowForm(false)}
-                    className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                   >
                     Batal
                   </button>

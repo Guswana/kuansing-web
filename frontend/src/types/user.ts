@@ -15,6 +15,9 @@ export interface UserListItem {
   pegawai: {
     nip: string;
     nama_lengkap: string;
+    pangkat_id: string;
+    jabatan_id: string;
+    golongan_id: string;
     pangkat: string;
     jabatan: string;
     golongan: string;
@@ -50,4 +53,15 @@ export interface UserFormPayload {
 export interface UserActionResult {
   success: boolean;
   message: string;
+}
+
+export type ApplicationPermissionStatus = "active" | "non_active";
+
+export interface EmployeeApplicationPermission {
+  application_id: string;
+  application_name: string;
+  application_url: string;
+  application_description: string;
+  application_permission_access: ApplicationPermissionStatus;
+  application_permission_admin: ApplicationPermissionStatus;
 }

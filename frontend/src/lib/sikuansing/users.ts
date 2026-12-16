@@ -145,17 +145,24 @@ export async function getUsers(): Promise<UserManagementData> {
       created_at: user.created_at,
 
       pegawai: employee
-        ? {
-            nip: employee.user_pegawai_nip,
-            nama_lengkap: employee.user_pegawai_nama_lengkap,
-            pangkat:
-              pangkatMap.get(employee.user_pegawai_pangkat ?? "") ?? "-",
-            jabatan:
-              jabatanMap.get(employee.user_pegawai_jabatan_id ?? "") ?? "-",
-            golongan:
-              golonganMap.get(employee.user_pegawai_golongan_id ?? "") ?? "-",
-          }
-        : null,
+      ? {
+          nip: employee.user_pegawai_nip,
+          nama_lengkap: employee.user_pegawai_nama_lengkap,
+
+          // UUID relasi master pegawai
+          pangkat_id: employee.user_pegawai_pangkat,
+          jabatan_id: employee.user_pegawai_jabatan_id,
+          golongan_id: employee.user_pegawai_golongan_id,
+
+          // Nama master pegawai
+          pangkat:
+            pangkatMap.get(employee.user_pegawai_pangkat ?? "") ?? "-",
+          jabatan:
+            jabatanMap.get(employee.user_pegawai_jabatan_id ?? "") ?? "-",
+          golongan:
+            golonganMap.get(employee.user_pegawai_golongan_id ?? "") ?? "-",
+        }
+      : null,
     };
   });
 
@@ -435,6 +442,146 @@ export async function deleteUser(
       message: error instanceof Error
         ? error.message
         : "Gagal menghapus pengguna.",
+    };
+  }
+}
+
+/**
+ * Mengambil daftar aplikasi dan konfigurasi izin seorang pegawai.
+ * Nilai izin yang belum memiliki baris dianggap non_active.
+ */
+export async function getEmployeeApplicationPermissions(userId: string) {
+  await authorizeAdminHub();
+  await getEditableEmployee(userId);
+
+  const [applicationsResult, permissionsResult] = await Promise.all([
+    supabase
+      .from("applications")
+      .select("application_id, application_name, application_url, application_description")
+      .order("application_name"),
+    supabase
+      .from("applications_permissions")
+      .select("application_id, application_permission_admin, application_permission_access")
+      .eq("user_id", userId),
+  ]);
+
+  if (applicationsResult.error) {
+    console.error(applicationsResult.error);
+    throw new Error("Gagal mengambil daftar aplikasi.");
+  }
+  if (permissionsResult.error) {
+    console.error(permissionsResult.error);
+    throw new Error("Gagal mengambil izin aplikasi pegawai.");
+  }
+
+  const permissionMap = new Map(
+    (permissionsResult.data ?? []).map((item) => [item.application_id, item])
+  );
+
+  return (applicationsResult.data ?? [])
+    .filter((app) => app.application_name.trim().toLowerCase() !== "sikuansing")
+    .map((app) => {
+      const permission = permissionMap.get(app.application_id);
+      return {
+        application_id: app.application_id,
+        application_name: app.application_name,
+        application_url: app.application_url,
+        application_description: app.application_description ?? "",
+        application_permission_access:
+          permission?.application_permission_access === "active" ? "active" as const : "non_active" as const,
+        application_permission_admin:
+          permission?.application_permission_admin === "active" ? "active" as const : "non_active" as const,
+      };
+    });
+}
+
+export interface EmployeeApplicationPermissionInput {
+  application_id: string;
+  application_permission_access: "active" | "non_active";
+  application_permission_admin: "active" | "non_active";
+}
+
+/**
+ * Menyimpan izin akses dan izin admin aplikasi pegawai.
+ * Role utama users.user_role tidak diubah.
+ */
+export async function saveEmployeeApplicationPermissions(
+  userId: string,
+  permissions: EmployeeApplicationPermissionInput[]
+): Promise<UserActionResult> {
+  await authorizeAdminHub();
+
+  try {
+    await getEditableEmployee(userId);
+
+    if (!Array.isArray(permissions)) {
+      return { success: false, message: "Format izin aplikasi tidak valid." };
+    }
+
+    const [applicationsResult, existingResult] = await Promise.all([
+      supabase.from("applications").select("application_id, application_name"),
+      supabase.from("applications_permissions")
+        .select("application_id, application_permission_id")
+        .eq("user_id", userId),
+    ]);
+
+    if (applicationsResult.error) throw applicationsResult.error;
+    if (existingResult.error) throw existingResult.error;
+
+    const allowedApplications = new Map(
+      (applicationsResult.data ?? [])
+        .filter((app) => app.application_name.trim().toLowerCase() !== "sikuansing")
+        .map((app) => [app.application_id, app.application_name])
+    );
+
+    const seen = new Set<string>();
+    for (const item of permissions) {
+      if (!allowedApplications.has(item.application_id) || seen.has(item.application_id)) {
+        return { success: false, message: "Terdapat aplikasi yang tidak valid atau duplikat." };
+      }
+      seen.add(item.application_id);
+      if (!["active", "non_active"].includes(item.application_permission_access) ||
+          !["active", "non_active"].includes(item.application_permission_admin)) {
+        return { success: false, message: "Status izin aplikasi tidak valid." };
+      }
+      if (item.application_permission_admin === "active" && item.application_permission_access !== "active") {
+        return { success: false, message: `Izin Admin untuk ${allowedApplications.get(item.application_id)} harus disertai izin akses.` };
+      }
+    }
+
+    if (seen.size !== allowedApplications.size) {
+      return { success: false, message: "Data izin belum mencakup seluruh aplikasi yang dapat dikelola." };
+    }
+
+    const existingMap = new Map(
+      (existingResult.data ?? []).map((item) => [item.application_id, item.application_permission_id])
+    );
+    const now = new Date().toISOString();
+    const rows = permissions.map((item) => ({
+      application_permission_id: existingMap.get(item.application_id) ?? crypto.randomUUID(),
+      application_id: item.application_id,
+      user_id: userId,
+      application_permission_access: item.application_permission_access,
+      application_permission_admin: item.application_permission_admin,
+      // Kolom ini nullable pada rancangan/seed saat ini.
+      // Jika session helper kelak menyediakan user_id Admin Hub, isi dengan ID tersebut.
+      updated_by: null,
+      updated_at: now,
+    }));
+
+    const { error } = await supabase
+      .from("applications_permissions")
+      .upsert(rows, { onConflict: "user_id,application_id" });
+
+    if (error) throw error;
+
+    revalidatePath(USER_PAGE_PATH);
+    return { success: true, message: "Izin aplikasi pegawai berhasil diperbarui." };
+  } catch (error) {
+    console.error(error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Gagal menyimpan izin aplikasi.",
     };
   }
 }

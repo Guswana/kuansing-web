@@ -2,118 +2,92 @@
 
 import "server-only";
 
+import bcrypt from "bcryptjs";
+import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase/server";
 import { requireAdminHub } from "@/lib/sikuansing/session";
+import type { ApplicationListItem, ApplicationManagementData } from "@/types/application";
 
-import type {
-  ApplicationListItem,
-  ApplicationManagementData,
-} from "@/types/application";
+const PAGE_PATH = "/sikuansing/aplikasi";
+const DEFAULT_ADMIN_PASSWORD = "kuansing1401";
+
+export interface ApplicationPayload {
+  application_id?: string;
+  application_name: string;
+  application_url: string;
+  application_description: string;
+}
+
+export interface ApplicationActionResult {
+  success: boolean;
+  message: string;
+}
+
+function adminUsername(name: string) {
+  const slug = name.trim().toLowerCase()
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "");
+  return `admin.${slug}`;
+}
+
+function normalizeApplicationPath(value: string) {
+  const path = value.trim();
+  return path.startsWith("/") ? path : `/${path}`;
+}
+
+function validatePayload(payload: ApplicationPayload) {
+  if (!payload.application_name?.trim()) return "Nama aplikasi wajib diisi.";
+  if (payload.application_name.trim().toLowerCase() === "sikuansing") return "Nama SIKUANSING merupakan aplikasi sistem utama dan tidak dapat digunakan.";
+  if (!payload.application_url?.trim()) return "Path aplikasi wajib diisi.";
+
+  const path = normalizeApplicationPath(payload.application_url);
+  // Simpan path relatif saja, misalnya /sijalur atau /monitoring/se2026.
+  if (!/^\/(?:[a-zA-Z0-9_-]+\/?)*(?:[a-zA-Z0-9_-]+)?$/.test(path) || path === "/") {
+    return "Path aplikasi tidak valid. Gunakan format /nama_aplikasi, tanpa domain.";
+  }
+  return null;
+}
+
+function isProtectedName(name: string) {
+  return name.trim().toLowerCase() === "sikuansing";
+}
+
+async function cleanupGeneratedAdmin(userId: string) {
+  // Hapus kredensial khusus terlebih dahulu, lalu akun utamanya.
+  const { error: adminError } = await supabase.from("user_admin").delete().eq("user_id", userId);
+  if (adminError) throw adminError;
+  const { error: userError } = await supabase.from("users").delete().eq("user_id", userId).eq("user_role", "admin_application");
+  if (userError) throw userError;
+}
 
 export async function getApplications(): Promise<ApplicationManagementData> {
   await requireAdminHub();
-
-  // 1. Mengambil daftar aplikasi.
-  const applicationsResult = await supabase
-    .from("applications")
-    .select(`
-      application_id,
-      application_name,
-      application_url,
-      application_description,
-      created_at,
-      updated_at
-    `)
-    .order("created_at", { ascending: false });
-
-  if (applicationsResult.error) {
-    console.error(
-      "Error mengambil aplikasi:",
-      applicationsResult.error
-    );
-
-    throw new Error("Gagal mengambil daftar aplikasi.");
-  }
-
-  // 2. Mengambil seluruh permission aplikasi.
-  // Tidak menggunakan JOIN agar tidak terjadi konflik foreign key.
-  const permissionsResult = await supabase
-    .from("applications_permissions")
-    .select(`
-      application_id,
-      user_id,
-      application_permission_admin,
-      application_permission_access
-    `);
-
-  if (permissionsResult.error) {
-    console.error(
-      "Error mengambil permission:",
-      permissionsResult.error
-    );
-
-    throw new Error("Gagal mengambil data hak akses aplikasi.");
-  }
+  const [appsResult, permissionsResult, adminUsersResult] = await Promise.all([
+    supabase.from("applications").select("application_id, application_name, application_url, application_description, created_at, updated_at").order("created_at", { ascending: false }),
+    supabase.from("applications_permissions").select("application_id, user_id, application_permission_admin, application_permission_access"),
+    supabase.from("user_admin").select("user_id"),
+  ]);
+  if (appsResult.error) throw new Error("Gagal mengambil daftar aplikasi.");
+  if (permissionsResult.error) throw new Error("Gagal mengambil data izin aplikasi.");
+  if (adminUsersResult.error) throw new Error("Gagal mengambil akun administrator aplikasi.");
 
   const permissions = permissionsResult.data ?? [];
-
-  // 3. Mengambil ID pengguna yang menjadi Admin Aplikasi.
-  const adminUserIds = Array.from(
-    new Set(
-      permissions
-        .filter(
-          (permission) =>
-            permission.application_permission_admin === "active"
-        )
-        .map((permission) => permission.user_id)
-    )
-  );
-
-  // 4. Mengambil username Admin Aplikasi secara terpisah.
+  const adminIds = [...new Set(permissions.filter(p => p.application_permission_admin === "active").map(p => p.user_id))];
+  const allAdminIds = [...new Set([...adminIds, ...(adminUsersResult.data ?? []).map(x => x.user_id)])];
   let userMap = new Map<string, string>();
-
-  if (adminUserIds.length > 0) {
-    const usersResult = await supabase
-      .from("users")
-      .select("user_id, user_name")
-      .in("user_id", adminUserIds);
-
-    if (usersResult.error) {
-      console.error(
-        "Error mengambil username admin:",
-        usersResult.error
-      );
-
-      throw new Error("Gagal mengambil informasi Admin Aplikasi.");
-    }
-
-    userMap = new Map(
-      (usersResult.data ?? []).map((user) => [
-        user.user_id,
-        user.user_name,
-      ])
-    );
+  if (allAdminIds.length) {
+    const usersResult = await supabase.from("users").select("user_id, user_name").in("user_id", allAdminIds);
+    if (usersResult.error) throw new Error("Gagal mengambil informasi administrator aplikasi.");
+    userMap = new Map((usersResult.data ?? []).map(u => [u.user_id, u.user_name]));
   }
 
-  // 5. Menggabungkan data aplikasi, permission, dan pengguna.
-  const applications: ApplicationListItem[] = (
-    applicationsResult.data ?? []
-  ).map((app) => {
-    const appPermissions = permissions.filter(
-      (permission) =>
-        permission.application_id === app.application_id
+  const applications: ApplicationListItem[] = (appsResult.data ?? []).map(app => {
+    const appPermissions = permissions.filter(p => p.application_id === app.application_id);
+    const employeeAdmin = appPermissions.find(p => p.application_permission_admin === "active");
+    const generatedAdminUsername = adminUsername(app.application_name);
+    const generatedAdmin = [...userMap.entries()].find(([id, username]) =>
+      username === generatedAdminUsername && (adminUsersResult.data ?? []).some(a => a.user_id === id)
     );
-
-    const admin = appPermissions.find(
-      (permission) =>
-        permission.application_permission_admin === "active"
-    );
-
-    const totalUsers = appPermissions.filter(
-      (permission) =>
-        permission.application_permission_access === "active"
-    ).length;
-
     return {
       id: app.application_id,
       name: app.application_name,
@@ -122,14 +96,144 @@ export async function getApplications(): Promise<ApplicationManagementData> {
       source: "database",
       created_at: app.created_at,
       updated_at: app.updated_at,
-      admin_name: admin
-        ? userMap.get(admin.user_id) ?? null
-        : null,
-      total_users: totalUsers,
+      admin_name: employeeAdmin ? userMap.get(employeeAdmin.user_id) ?? null : generatedAdmin?.[1] ?? null,
+      total_users: appPermissions.filter(p => p.application_permission_access === "active").length,
     };
   });
+  return { applications };
+}
 
-  return {
-    applications,
-  };
+export async function createApplication(payload: ApplicationPayload): Promise<ApplicationActionResult> {
+  await requireAdminHub();
+  const validation = validatePayload(payload);
+  if (validation) return { success: false, message: validation };
+
+  const name = payload.application_name.trim();
+  const username = adminUsername(name);
+  const userId = crypto.randomUUID();
+  const applicationId = crypto.randomUUID();
+  const passwordHash = await bcrypt.hash(DEFAULT_ADMIN_PASSWORD, 12);
+
+  try {
+    const { data: duplicate, error: duplicateError } = await supabase.from("users").select("user_id").eq("user_name", username).maybeSingle();
+    if (duplicateError) throw duplicateError;
+    if (duplicate) return { success: false, message: `Username administrator ${username} sudah digunakan.` };
+
+    const { error: appError } = await supabase.from("applications").insert({
+      application_id: applicationId,
+      application_name: name,
+      application_url: normalizeApplicationPath(payload.application_url),
+      application_description: payload.application_description.trim() || null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+    if (appError) throw appError;
+
+    const { error: userError } = await supabase.from("users").insert({
+      user_id: userId, user_name: username, user_role: "admin_application", user_status: "active",
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    });
+    if (userError) throw userError;
+
+    const { error: adminError } = await supabase.from("user_admin").insert({ user_id: userId, user_admin_password: passwordHash });
+    if (adminError) throw adminError;
+
+    const { data: employees, error: employeesError } = await supabase.from("user_pegawai").select("user_id");
+    if (employeesError) throw employeesError;
+    const now = new Date().toISOString();
+    const permissionRows = (employees ?? []).map(employee => ({
+      application_permission_id: crypto.randomUUID(),
+      application_id: applicationId,
+      user_id: employee.user_id,
+      application_permission_admin: "non_active",
+      application_permission_access: "non_active",
+      updated_by: null,
+      updated_at: now,
+    }));
+
+    // Insert per batch agar tetap aman jika jumlah pegawai bertambah.
+    for (let i = 0; i < permissionRows.length; i += 500) {
+      const { error } = await supabase.from("applications_permissions").insert(permissionRows.slice(i, i + 500));
+      if (error) throw error;
+    }
+
+    revalidatePath(PAGE_PATH);
+    revalidatePath("/sikuansing/pengguna");
+    return { success: true, message: `Aplikasi berhasil ditambahkan. Akun admin: ${username} dengan password default ${DEFAULT_ADMIN_PASSWORD}.` };
+  } catch (error) {
+    console.error("createApplication:", error);
+    // Kompensasi jika salah satu tahap gagal (Supabase REST tidak menyediakan transaksi lintas tabel).
+    try { await supabase.from("applications_permissions").delete().eq("application_id", applicationId); } catch {}
+    try { await cleanupGeneratedAdmin(userId); } catch {}
+    try { await supabase.from("applications").delete().eq("application_id", applicationId); } catch {}
+    return { success: false, message: error instanceof Error ? error.message : "Gagal menambahkan aplikasi." };
+  }
+}
+
+export async function updateApplication(payload: ApplicationPayload): Promise<ApplicationActionResult> {
+  await requireAdminHub();
+  if (!payload.application_id) return { success: false, message: "ID aplikasi tidak ditemukan." };
+  const validation = validatePayload(payload);
+  if (validation) return { success: false, message: validation };
+  try {
+    const { data: current, error: currentError } = await supabase.from("applications").select("application_id, application_name").eq("application_id", payload.application_id).maybeSingle();
+    if (currentError) throw currentError;
+    if (!current) return { success: false, message: "Aplikasi tidak ditemukan." };
+    if (isProtectedName(current.application_name)) return { success: false, message: "Aplikasi SIKUANSING dilindungi dan tidak dapat diubah." };
+
+    const oldUsername = adminUsername(current.application_name);
+    const newUsername = adminUsername(payload.application_name);
+    if (oldUsername !== newUsername) {
+      const { data: adminAccount, error: adminLookupError } = await supabase.from("users").select("user_id").eq("user_name", oldUsername).eq("user_role", "admin_application").maybeSingle();
+      if (adminLookupError) throw adminLookupError;
+      const { data: collision, error: collisionError } = await supabase.from("users").select("user_id").eq("user_name", newUsername).maybeSingle();
+      if (collisionError) throw collisionError;
+      if (collision && collision.user_id !== adminAccount?.user_id) return { success: false, message: `Username ${newUsername} sudah digunakan.` };
+      if (adminAccount) {
+        const { error } = await supabase.from("users").update({ user_name: newUsername, updated_at: new Date().toISOString() }).eq("user_id", adminAccount.user_id);
+        if (error) throw error;
+      }
+    }
+    const { error } = await supabase.from("applications").update({
+      application_name: payload.application_name.trim(), application_url: normalizeApplicationPath(payload.application_url),
+      application_description: payload.application_description.trim() || null, updated_at: new Date().toISOString(),
+    }).eq("application_id", payload.application_id);
+    if (error) throw error;
+    revalidatePath(PAGE_PATH);
+    revalidatePath("/sikuansing/pengguna");
+    return { success: true, message: "Data aplikasi berhasil diperbarui." };
+  } catch (error) {
+    console.error("updateApplication:", error);
+    return { success: false, message: error instanceof Error ? error.message : "Gagal memperbarui aplikasi." };
+  }
+}
+
+export async function deleteApplication(applicationId: string): Promise<ApplicationActionResult> {
+  await requireAdminHub();
+  try {
+    const { data: app, error: appError } = await supabase.from("applications").select("application_id, application_name").eq("application_id", applicationId).maybeSingle();
+    if (appError) throw appError;
+    if (!app) return { success: false, message: "Aplikasi tidak ditemukan." };
+    if (isProtectedName(app.application_name)) return { success: false, message: "Aplikasi SIKUANSING tidak dapat dihapus." };
+
+    const generatedUsername = adminUsername(app.application_name);
+    const { data: generatedAdmin, error: lookupError } = await supabase.from("users").select("user_id").eq("user_name", generatedUsername).eq("user_role", "admin_application").maybeSingle();
+    if (lookupError) throw lookupError;
+
+    // Hanya hapus izin aplikasi ini; akun pegawai yang menjadi Admin Aplikasi tetap dipertahankan.
+    const { error: permissionError } = await supabase.from("applications_permissions").delete().eq("application_id", applicationId);
+    if (permissionError) throw permissionError;
+
+    if (generatedAdmin) await cleanupGeneratedAdmin(generatedAdmin.user_id);
+
+    const { error: deleteError } = await supabase.from("applications").delete().eq("application_id", applicationId);
+    if (deleteError) throw deleteError;
+
+    revalidatePath(PAGE_PATH);
+    revalidatePath("/sikuansing/pengguna");
+    return { success: true, message: "Aplikasi, seluruh izin terkait, dan akun admin bawaannya berhasil dihapus. Akun pegawai tidak dihapus." };
+  } catch (error) {
+    console.error("deleteApplication:", error);
+    return { success: false, message: error instanceof Error ? error.message : "Gagal menghapus aplikasi." };
+  }
 }

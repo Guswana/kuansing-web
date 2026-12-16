@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { requireAdminHub } from "@/lib/sikuansing/session";
 import { logoutAdminHub } from "@/lib/sikuansing/logout";
-import AdminNavigation from "@/components/sikuansing/AdminNavigation";
+import AdminNavigation from "@/components/sikuansing/admin-navigation";
 
 // Mengizinkan route admin menunggu data runtime.
 export const instant = false;
