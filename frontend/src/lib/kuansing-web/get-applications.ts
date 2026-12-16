@@ -1,3 +1,4 @@
+
 import { supabase } from "@/lib/supabase/server";
 
 import type {
@@ -8,10 +9,11 @@ import type {
 /**
  * Konfigurasi logo aplikasi.
  *
- * Karena tabel applications belum memiliki kolom icon,
- * logo sementara dikelola melalui frontend.
+ * Tabel applications belum memiliki kolom icon,
+ * sehingga logo sementara dikelola melalui frontend.
  */
 const APPLICATION_ICONS: Record<string, string> = {
+  SIKUANSING: "/images/logo-sikuansing.webp",
   SIJALUR: "/images/applications/sijalur.webp",
 };
 
@@ -19,7 +21,7 @@ const DEFAULT_APPLICATION_ICON =
   "/images/applications/default.webp";
 
 /**
- * Mengambil seluruh aplikasi dari tabel Supabase.
+ * Mengambil seluruh aplikasi dari database.
  */
 export async function getApplications(): Promise<Application[]> {
   const { data, error } = await supabase
@@ -55,7 +57,7 @@ export async function getApplications(): Promise<Application[]> {
     url: record.application_url,
     icon:
       APPLICATION_ICONS[
-        record.application_name.toUpperCase()
+        record.application_name.trim().toUpperCase()
       ] ?? DEFAULT_APPLICATION_ICON,
     source: "database",
   }));

@@ -1,6 +1,10 @@
-// bertujuan untuk mendaftarkan aplikasi yang tidak memerlukan id database karena merupakan aplikasi pusat
-
 import type { Application } from "@/types/application";
+
+export const SIKUANSING_APPLICATION_NAME = "sikuansing";
+
+export const SIKUANSING_LOGIN_URL = "/sikuansing/login";
+
+export const SIKUANSING_DASHBOARD_URL = "/sikuansing/dashboard";
 
 export const CENTRAL_APPLICATIONS: Application[] = [
   {
@@ -9,7 +13,7 @@ export const CENTRAL_APPLICATIONS: Application[] = [
     description:
       "Pusat Administrasi dan Pengelolaan Aplikasi BPS Kabupaten Kuantan Singingi",
     icon: "/images/logo-sikuansing.webp",
-    url: "/sikuansing",
+    url: SIKUANSING_LOGIN_URL,
     source: "central",
   },
 ];
