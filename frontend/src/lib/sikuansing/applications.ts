@@ -30,21 +30,20 @@ function adminUsername(name: string) {
   return `admin.${slug}`;
 }
 
-function normalizeApplicationPath(value: string) {
+function normalizeApplicationPath(value: string): string | null {
   const path = value.trim();
-  return path.startsWith("/") ? path : `/${path}`;
+  if (!path) return null;
+  // URL aplikasi hanya berupa path relatif, bukan domain atau URL lengkap.
+  if (/^(?:https?:)?\/\//i.test(path) || /^[a-z][a-z0-9+.-]*:/i.test(path)) return null;
+  const normalized = `/${path.replace(/^\/+/, "")}`;
+  if (normalized === "/" || /\s/.test(normalized)) return null;
+  return normalized;
 }
 
 function validatePayload(payload: ApplicationPayload) {
   if (!payload.application_name?.trim()) return "Nama aplikasi wajib diisi.";
   if (payload.application_name.trim().toLowerCase() === "sikuansing") return "Nama SIKUANSING merupakan aplikasi sistem utama dan tidak dapat digunakan.";
-  if (!payload.application_url?.trim()) return "Path aplikasi wajib diisi.";
-
-  const path = normalizeApplicationPath(payload.application_url);
-  // Simpan path relatif saja, misalnya /sijalur atau /monitoring/se2026.
-  if (!/^\/(?:[a-zA-Z0-9_-]+\/?)*(?:[a-zA-Z0-9_-]+)?$/.test(path) || path === "/") {
-    return "Path aplikasi tidak valid. Gunakan format /nama_aplikasi, tanpa domain.";
-  }
+  if (!normalizeApplicationPath(payload.application_url ?? "")) return "Path aplikasi tidak valid. Masukkan path seperti /nama_aplikasi.";
   return null;
 }
 
@@ -97,7 +96,10 @@ export async function getApplications(): Promise<ApplicationManagementData> {
       created_at: app.created_at,
       updated_at: app.updated_at,
       admin_name: employeeAdmin ? userMap.get(employeeAdmin.user_id) ?? null : generatedAdmin?.[1] ?? null,
-      total_users: appPermissions.filter(p => p.application_permission_access === "active").length,
+      total_users: appPermissions.filter(p => 
+        p.application_permission_access === "active" ||
+        p.application_permission_admin === "active"
+      ).length,
     };
   });
   return { applications };
@@ -122,7 +124,7 @@ export async function createApplication(payload: ApplicationPayload): Promise<Ap
     const { error: appError } = await supabase.from("applications").insert({
       application_id: applicationId,
       application_name: name,
-      application_url: normalizeApplicationPath(payload.application_url),
+      application_url: normalizeApplicationPath(payload.application_url)!,
       application_description: payload.application_description.trim() || null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -141,15 +143,29 @@ export async function createApplication(payload: ApplicationPayload): Promise<Ap
     const { data: employees, error: employeesError } = await supabase.from("user_pegawai").select("user_id");
     if (employeesError) throw employeesError;
     const now = new Date().toISOString();
-    const permissionRows = (employees ?? []).map(employee => ({
+    // Permission awal seluruh pegawai: belum diberi akses maupun hak admin.
+    const employeePermissionRows = (employees ?? []).map(employee => ({
       application_permission_id: crypto.randomUUID(),
       application_id: applicationId,
       user_id: employee.user_id,
-      application_permission_admin: "non_active",
-      application_permission_access: "non_active",
+      application_permission_admin: "non_active" as const,
+      application_permission_access: "non_active" as const,
       updated_by: null,
       updated_at: now,
     }));
+
+    // Admin bawaan harus langsung memiliki akses dan hak Admin Aplikasi.
+    const generatedAdminPermissionRow = {
+      application_permission_id: crypto.randomUUID(),
+      application_id: applicationId,
+      user_id: userId,
+      application_permission_admin: "active" as const,
+      application_permission_access: "non_active" as const,
+      updated_by: null,
+      updated_at: now,
+    };
+
+    const permissionRows = [generatedAdminPermissionRow, ...employeePermissionRows];
 
     // Insert per batch agar tetap aman jika jumlah pegawai bertambah.
     for (let i = 0; i < permissionRows.length; i += 500) {
@@ -195,7 +211,7 @@ export async function updateApplication(payload: ApplicationPayload): Promise<Ap
       }
     }
     const { error } = await supabase.from("applications").update({
-      application_name: payload.application_name.trim(), application_url: normalizeApplicationPath(payload.application_url),
+      application_name: payload.application_name.trim(), application_url: normalizeApplicationPath(payload.application_url)!,
       application_description: payload.application_description.trim() || null, updated_at: new Date().toISOString(),
     }).eq("application_id", payload.application_id);
     if (error) throw error;
