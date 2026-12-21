@@ -1443,3 +1443,73 @@
     display: table-header-group;
   }
 }
+
+
+/* SIJALUR login theme is forced to light below. */
+
+
+/* ============================================================================
+   LOGIN PORTAL — FORCE LIGHT THEME (selaras dengan halaman login Sicakep)
+   Tema halaman login tidak mengikuti preferensi dark mode aplikasi/perangkat.
+   ============================================================================ */
+.sijalur-login-page {
+  color-scheme: light;
+  --surface-canvas: #f8fafc;
+  --ambient-mesh: none;
+  --surface-primary: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-secondary: #f1f5f9;
+  --surface-tertiary: #e2e8f0;
+  --surface-hover: #eff6ff;
+  --surface-selected: #dbeafe;
+  --dropdown-bg: #ffffff;
+  --dropdown-border: #e2e8f0;
+  --dropdown-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-tertiary: #64748b;
+  --ink-placeholder: #94a3b8;
+  --separator: rgba(15, 23, 42, 0.10);
+  --separator-strong: #cbd5e1;
+  --card-specular-border: rgba(255, 255, 255, 0.9);
+  --card-outer-ring: rgba(15, 23, 42, 0.06);
+  --bps-blue: #173f7a;
+  --bps-blue-hover: #123463;
+  --bps-blue-soft: rgba(23, 63, 122, 0.10);
+  --accent-gradient: linear-gradient(135deg, #24558f 0%, #173f7a 100%);
+  --accent-glow: rgba(23, 63, 122, 0.16);
+  --bps-green: #15803d;
+  --bps-green-soft: rgba(21, 128, 61, 0.10);
+  --bps-orange: #b45309;
+  --bps-orange-soft: rgba(180, 83, 9, 0.10);
+  --bps-red: #b91c1c;
+  --bps-red-soft: rgba(185, 28, 28, 0.09);
+  --glass-bg: #ffffff;
+  --glass-bg-elevated: #ffffff;
+  --glass-border: #e2e8f0;
+  --glass-outer-ring: rgba(15, 23, 42, 0.06);
+  --glass-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+  --glass-inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --edge-fade-color: #f8fafc;
+  --card-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  background: #f8fafc !important;
+  background-image: none !important;
+  color: #0f172a !important;
+}
+
+.sijalur-login-page .sijalur-login-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+
+.sijalur-login-page input,
+.sijalur-login-page select,
+.sijalur-login-page textarea {
+  color-scheme: light;
+}
+
+.sijalur-login-page select option {
+  background: #ffffff;
+  color: #0f172a;
+}

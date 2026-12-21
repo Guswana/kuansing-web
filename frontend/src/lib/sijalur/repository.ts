@@ -13,21 +13,26 @@ import type {
   StatusKepegawaian,
 } from '@/types/sijalur'
 
-async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    credentials: 'same-origin',
-    headers: {
-      ...(init?.body && !(init.body instanceof FormData)
-        ? { 'Content-Type': 'application/json' }
-        : {}),
-      ...(init?.headers ?? {}),
-    },
-  })
+import { invokeSijalurAction } from '@/lib/sijalur/actions'
 
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string }
-  if (!res.ok) {
-    throw new Error(data.error || `Permintaan gagal (HTTP ${res.status}).`)
+async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const method = init?.method ?? 'GET'
+  let payload: Record<string, unknown> | FormData | null | undefined
+
+  if (init?.body instanceof FormData) {
+    payload = init.body
+  } else if (typeof init?.body === 'string') {
+    try {
+      payload = JSON.parse(init.body) as Record<string, unknown>
+    } catch {
+      throw new Error('Format data permintaan SIJALUR tidak valid.')
+    }
+  }
+
+  const result = await invokeSijalurAction(url, method, payload)
+  const data = result.data as T & { error?: string }
+  if (result.status < 200 || result.status >= 300) {
+    throw new Error(data?.error || `Permintaan SIJALUR gagal (HTTP ${result.status}).`)
   }
   return data
 }

@@ -9,7 +9,7 @@ export const BPS_INFO = {
   satkerShort: 'BPS Kab. Kuantan Singingi',
   kota: 'Teluk Kuantan',
   logoPath: '/logo-bps.png',
-  webLogoPath: '/logo-bps-web.png',
+  webLogoPath: '/logo-bps.png',
   footerLine1: 'Jalan Roesdi S Abrus Nomor 12 Teluk Kuantan 29517',
   footerLine2: 'Telp. (0760) 21190 Fax. (0760) 21190',
   footerHomepageLabel: 'Homepage:',

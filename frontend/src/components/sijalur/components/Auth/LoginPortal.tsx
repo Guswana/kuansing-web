@@ -246,49 +246,19 @@ export function LoginPortal({
   const inSecondFactorStep = Boolean(pegawaiMfa || activeAdminMfa)
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center overflow-hidden px-4 py-6 sm:px-6 sm:py-8">
-      {/* Living Soft Blue & Pearl Ambient Orbs behind Liquid Glass */}
-      <div className="no-print pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
-        <div className="ambient-orb-1 absolute -left-24 -top-24 h-[380px] w-[380px] rounded-full blur-3xl" />
-        <div className="ambient-orb-2 absolute -bottom-24 -right-24 h-[420px] w-[420px] rounded-full blur-3xl" />
-        <div className="ambient-orb-3 absolute right-1/4 top-1/3 h-[280px] w-[280px] rounded-full blur-3xl" />
-      </div>
-
+    <main className="sijalur-login-page flex min-h-dvh items-center justify-center overflow-y-auto px-4 py-8 sm:px-6">
       <div className="animate-portal-enter my-auto w-full max-w-md">
-        <div className="mb-3 flex justify-start">
-          <Link
-            href="/"
-            className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 hover:-translate-x-0.5 hover:shadow-md"
-            style={{ color: 'var(--ink-primary)' }}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" style={{ color: 'var(--bps-blue)' }} aria-hidden="true" />
-            <Image
-              src="/images/logo-sikuansing.jpg"
-              alt="Logo SIKUANSING"
-              width={24}
-              height={16}
-              className="h-4 w-6 rounded object-cover"
-            />
-            <span>Kembali ke Portal SIKUANSING</span>
-          </Link>
-        </div>
-
-        {/* Main Floating Liquid Glass Portal Card */}
+        {/* Card login mengikuti susunan halaman login Sicakep */}
         <section
-          className="liquid-glass-elevated rounded-3xl p-5 sm:p-7"
+          className="sijalur-login-card rounded-3xl border p-6 shadow-xl sm:p-9"
           aria-label={`Gerbang Masuk ${BPS_INFO.appName} — ${BPS_INFO.appFullName} ${BPS_INFO.satkerFull}`}
         >
           {/* Institutional Header with Official Web Logo */}
           <div className="flex flex-col items-center text-center">
             <div
-              className={`flex items-center justify-center rounded-3xl p-2 shadow-sm transition-all duration-300 hover:scale-[1.03] ${
-                inSecondFactorStep ? 'h-16 w-16 rounded-2xl' : 'h-24 w-24'
+              className={`flex items-center justify-center transition-all duration-300 ${
+                inSecondFactorStep ? 'h-16 w-16' : 'h-[76px] w-[76px]'
               }`}
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.94)',
-                border: '1px solid rgba(45, 110, 196, 0.14)',
-                boxShadow: '0 10px 24px rgba(45, 110, 196, 0.11)',
-              }}
             >
               <Image
                 src={BPS_INFO.webLogoPath}
@@ -302,7 +272,7 @@ export function LoginPortal({
 
             <h1
               className={`font-extrabold tracking-wide transition-all duration-200 ${
-                inSecondFactorStep ? 'mt-3 text-xl' : 'mt-4 text-2xl sm:text-[26px]'
+                inSecondFactorStep ? 'mt-3 text-xl' : 'mt-4 text-2xl'
               }`}
               style={{ color: 'var(--ink-primary)' }}
             >
@@ -695,8 +665,24 @@ export function LoginPortal({
               )}
             </>
           )}
+
+          {!inSecondFactorStep && (
+            <div className="mt-6 border-t pt-5" style={{ borderColor: 'var(--separator)' }}>
+              <Link
+                href="/"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-[#173F7A]"
+                style={{ borderColor: 'var(--separator-strong)' }}
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Kembali ke Dashboard Hub
+              </Link>
+              <p className="mt-4 text-center text-xs" style={{ color: 'var(--ink-tertiary)' }}>
+                {BPS_INFO.satkerFull}
+              </p>
+            </div>
+          )}
         </section>
       </div>
-    </div>
+    </main>
   )
 }
