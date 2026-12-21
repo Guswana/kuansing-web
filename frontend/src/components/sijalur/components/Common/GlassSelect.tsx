@@ -283,7 +283,7 @@ export function GlassSelect({
         createPortal(
           <div
             ref={menuRef}
-            className={`sijalur-portal no-print fixed z-[90] ${
+            className={`sijalur-portal no-print fixed z-[110] ${
               menuPos.openUpward ? 'animate-dropdown-up' : 'animate-dropdown-in'
             }`}
             style={{

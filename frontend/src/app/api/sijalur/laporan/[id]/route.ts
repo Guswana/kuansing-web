@@ -49,7 +49,16 @@ export async function DELETE(
 ) {
   try {
     const session = await getSijalurSession()
-    if (!session?.adminUser) {
+    if (!session) {
+      return NextResponse.json(
+        {
+          error:
+            'Sesi SIJALUR Anda telah berakhir atau digantikan sesi lain. Muat ulang halaman lalu masuk kembali.',
+        },
+        { status: 401 }
+      )
+    }
+    if (!session.adminUser) {
       return NextResponse.json(
         { error: 'Hanya Admin SIJALUR yang dapat menghapus laporan lembur.' },
         { status: 403 }
@@ -62,7 +71,7 @@ export async function DELETE(
       const body = (await request.json()) as { fotoUrls?: string[] }
       if (Array.isArray(body?.fotoUrls)) fotoUrls = body.fotoUrls
     } catch {
-      // Optional body
+      // Optional body — DB lookup handles stored foto_dokumentasi automatically
     }
 
     const deletedPhotos = await deleteLaporanLemburInDb(id, fotoUrls)
