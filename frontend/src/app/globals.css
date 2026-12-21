@@ -1,11 +1,14 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0f172a;
   --bps-navy: #102f68;
   --bps-blue: #0878b9;
   --bps-light-blue: #168fd0;
+  --bps-emerald: #10b981;
+  --bps-amber: #f59e0b;
   --bps-background: #f1f5f9;
   --bps-white: #ffffff;
 }
@@ -17,15 +20,18 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+button:not(:disabled),
+a[href] {
+  cursor: pointer;
 }
