@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import {
   CheckCircle2,
   Crown,
@@ -1847,14 +1848,19 @@ export function AdminSpklModule({
       )}
 
       {/* MODAL EDIT PEGAWAI / KEPALA BPS (LIQUID GLASS — KHUSUS ADMIN) */}
-      {editForm && (
-        <div
-          className="no-print animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4"
-          style={{ backgroundColor: 'rgba(12, 18, 29, 0.50)' }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-pegawai-title"
-        >
+      {editForm &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="sijalur-portal no-print animate-backdrop-in fixed inset-0 z-[80] flex items-end justify-center p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4"
+            style={{ backgroundColor: 'rgba(12, 18, 29, 0.50)' }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-pegawai-title"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !savingEdit) setEditForm(null)
+            }}
+          >
           <form
             onSubmit={handleSaveEditPegawai}
             className="liquid-glass-elevated animate-modal-in max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl p-4 sm:p-6"
@@ -2061,8 +2067,9 @@ export function AdminSpklModule({
               </button>
             </div>
           </form>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Confirm Reject Dialog */}
       <ConfirmDialog

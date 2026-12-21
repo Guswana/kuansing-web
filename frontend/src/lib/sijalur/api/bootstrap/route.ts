@@ -38,13 +38,16 @@ export async function GET() {
       listSptplArsipFromDb(),
     ])
 
-    return NextResponse.json({
-      authenticated: true,
-      pegawai: pegawaiForView,
-      permintaan,
-      laporan,
-      sptpl,
-    })
+    return NextResponse.json(
+      {
+        authenticated: true,
+        pegawai: pegawaiForView,
+        permintaan,
+        laporan,
+        sptpl,
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    )
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Gagal memuat data SIJALUR dari Supabase.' },

@@ -43,7 +43,16 @@ export async function DELETE(
 ) {
   try {
     const session = await getSijalurSession()
-    if (!session?.adminUser) {
+    if (!session) {
+      return NextResponse.json(
+        {
+          error:
+            'Sesi SIJALUR Anda telah berakhir atau digantikan sesi lain. Muat ulang halaman lalu masuk kembali.',
+        },
+        { status: 401 }
+      )
+    }
+    if (!session.adminUser) {
       return NextResponse.json(
         { error: 'Hanya Admin SIJALUR yang dapat menghapus data pegawai.' },
         { status: 403 }

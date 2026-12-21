@@ -319,12 +319,12 @@ export const repository = {
     return res.data
   },
 
-  async deleteLaporanLembur(id: string, fotoUrls: string[] = []): Promise<number> {
+  async deleteLaporanLembur(id: string, _fotoUrls: string[] = []): Promise<number> {
+    void _fotoUrls
     const res = await apiJson<{ deletedPhotos?: number }>(
       `/api/sijalur/laporan/${encodeURIComponent(id)}`,
       {
         method: 'DELETE',
-        body: JSON.stringify({ fotoUrls }),
       }
     )
     return Number(res.deletedPhotos ?? 0)

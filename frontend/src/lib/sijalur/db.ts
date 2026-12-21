@@ -963,7 +963,10 @@ export async function updatePermintaanLemburInDb(
 }
 
 export async function deletePermintaanLemburInDb(id: string): Promise<void> {
-  const { error } = await supabase.from('permintaan_lembur').delete().eq('id', id)
+  const { error } = await supabase
+    .from('permintaan_lembur')
+    .delete()
+    .eq('id', id)
   if (error) throw new Error(`Gagal menghapus permintaan lembur: ${error.message}`)
 }
 
@@ -1183,14 +1186,25 @@ export async function deleteLaporanLemburInDb(
     .map(extractStoragePathFromPublicUrl)
     .filter((p): p is string => Boolean(p))
 
-  let deletedPhotos = 0
-  if (storagePaths.length > 0) {
-    const { data: removed } = await supabase.storage.from(STORAGE_BUCKET).remove(storagePaths)
-    deletedPhotos = removed?.length ?? storagePaths.length
-  }
-
   const { error } = await supabase.from('laporan_lembur').delete().eq('id', id)
   if (error) throw new Error(`Gagal menghapus laporan lembur: ${error.message}`)
+
+  let deletedPhotos = 0
+  if (storagePaths.length > 0) {
+    try {
+      const { data: removed, error: storageErr } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .remove(storagePaths)
+      if (storageErr) {
+        console.warn('Pembersihan foto dokumentasi gagal (row DB sudah terhapus):', storageErr.message)
+      } else {
+        deletedPhotos = removed?.length ?? storagePaths.length
+      }
+    } catch (storageEx) {
+      console.warn('Gagal menghapus file storage:', storageEx)
+    }
+  }
+
   return deletedPhotos
 }
 

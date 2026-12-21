@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertTriangle, X } from 'lucide-react'
 
 interface ConfirmDialogProps {
@@ -47,24 +48,32 @@ export function ConfirmDialog({
 
   useEffect(() => {
     if (!open) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel()
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [open, onCancel])
 
-  if (!rendered) return null
+  if (!rendered || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <div
-      className={`no-print fixed inset-0 z-50 flex items-end justify-center p-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4 ${
+      className={`sijalur-portal no-print fixed inset-0 z-[95] flex items-end justify-center p-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4 ${
         closing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
       }`}
-      style={{ backgroundColor: 'rgba(12, 18, 29, 0.48)' }}
+      style={{ backgroundColor: 'rgba(12, 18, 29, 0.52)' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onCancel()
+      }}
     >
       <div
         className={`liquid-glass-elevated w-full max-w-md rounded-3xl p-5 sm:rounded-2xl sm:p-6 ${
@@ -127,6 +136,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
