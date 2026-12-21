@@ -13,7 +13,7 @@ import type {
  * sehingga logo sementara dikelola melalui frontend.
  */
 const APPLICATION_ICONS: Record<string, string> = {
-  SIKUANSING: "/images/logo-sikuansing.webp",
+  SIKUANSING: "/images/logo-sikuansing.jpg",
   SIJALUR: "/images/applications/sijalur.webp",
 };
 

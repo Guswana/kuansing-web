@@ -7,6 +7,18 @@ import {
   useTransition,
 } from "react";
 import { useRouter } from "next/navigation";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Pencil,
+  Save,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  X,
+} from "lucide-react";
 
 import {
   createUser,
@@ -43,7 +55,7 @@ const emptyForm: UserFormPayload = {
 const ITEMS_PER_PAGE = 15;
 
 const inputClassName =
-  "w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";
+  "w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm text-slate-800 shadow-2xs outline-none transition-all placeholder:text-slate-400 hover:border-slate-300 focus:border-[#0878B9] focus:bg-white focus:ring-4 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-slate-100";
 
 function roleLabel(role: UserRole) {
   switch (role) {
@@ -77,7 +89,11 @@ export default function UserManagement({ initialData }: Props) {
 
   const router = useRouter();
 
-  const [users, setUsers] = useState(initialData.users);
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const users = useMemo(
+    () => initialData.users.filter((user) => !deletedIds.includes(user.user_id)),
+    [initialData.users, deletedIds]
+  );
   const [search, setSearch] = useState("");
 
   const [showForm, setShowForm] = useState(false);
@@ -116,38 +132,26 @@ export default function UserManagement({ initialData }: Props) {
     Math.ceil(filteredUsers.length / ITEMS_PER_PAGE)
   );
 
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
   const paginatedUsers = useMemo(() => {
-    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
 
     return filteredUsers.slice(
       startIndex,
       startIndex + ITEMS_PER_PAGE
     );
-  }, [filteredUsers, currentPage]);
+  }, [filteredUsers, safeCurrentPage]);
 
   const startItem =
     filteredUsers.length === 0
       ? 0
-      : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+      : (safeCurrentPage - 1) * ITEMS_PER_PAGE + 1;
 
   const endItem = Math.min(
-    currentPage * ITEMS_PER_PAGE,
+    safeCurrentPage * ITEMS_PER_PAGE,
     filteredUsers.length
   );
-
-  useEffect(() => {
-    setUsers(initialData.users);
-  }, [initialData.users]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search]);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
 
   useEffect(() => {
     if (!toast) return;
@@ -261,9 +265,7 @@ export default function UserManagement({ initialData }: Props) {
 
         showToast("success", result.message);
 
-        setUsers((current) =>
-          current.filter((item) => item.user_id !== user.user_id)
-        );
+        setDeletedIds((current) => [...current, user.user_id]);
 
         setDeleteTarget(null);
 
@@ -414,10 +416,10 @@ export default function UserManagement({ initialData }: Props) {
             <button
               type="button"
               onClick={() => setToast(null)}
-              className="text-lg leading-none text-slate-400 transition hover:text-slate-700"
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
               aria-label="Tutup notifikasi"
             >
-              ×
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -439,9 +441,10 @@ export default function UserManagement({ initialData }: Props) {
           type="button"
           disabled={isPending}
           onClick={openCreateForm}
-          className="rounded-lg bg-[var(--bps-blue)] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--bps-navy)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0878B9] to-[#102F68] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/15 transition-all duration-200 hover:-translate-y-0.5 hover:from-[#0A88D1] hover:to-[#174086] hover:shadow-lg hover:shadow-blue-600/25 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          + Tambah Pegawai
+          <UserPlus className="h-4 w-4" />
+          <span>Tambah Pegawai</span>
         </button>
       </div>
 
@@ -490,13 +493,19 @@ export default function UserManagement({ initialData }: Props) {
             </p>
           </div>
 
-          <input
-            type="search"
-            placeholder="Cari username, NIP, nama..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-[var(--bps-blue)] sm:max-w-xs"
-          />
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              placeholder="Cari username, NIP, nama..."
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-4 text-sm outline-none transition-all focus:border-[#0878B9] focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+            />
+          </div>
 
         </div>
 
@@ -575,34 +584,42 @@ export default function UserManagement({ initialData }: Props) {
                         <div className="flex justify-center gap-2">
 
                           <button
+                            type="button"
                             disabled={isPending}
                             onClick={() => openEditForm(user)}
-                            className="rounded-md bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200/80 bg-blue-50/80 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-all duration-150 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-100 hover:shadow-xs active:translate-y-0 disabled:opacity-50"
                           >
-                            Edit
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>Edit</span>
                           </button>
 
                           <button
                             type="button"
                             disabled={isPending}
                             onClick={() => openPermissionManager(user)}
-                            className="rounded-md bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/80 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-xs active:translate-y-0 disabled:opacity-50"
                           >
-                            Izin Aplikasi
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            <span>Izin Aplikasi</span>
                           </button>
 
                           <button
+                            type="button"
                             disabled={isPending}
                             onClick={() => openDeleteConfirmation(user)}
-                            className="rounded-md bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200/80 bg-red-50/80 px-3 py-1.5 text-xs font-semibold text-red-600 transition-all duration-150 hover:-translate-y-0.5 hover:border-red-300 hover:bg-red-100 hover:shadow-xs active:translate-y-0 disabled:opacity-50"
                           >
-                            Hapus
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Hapus</span>
                           </button>
 
                         </div>
                       ) : (
-                        <div className="text-center text-xs text-slate-400">
-                          Dilindungi
+                        <div className="text-center">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
+                            <Lock className="h-3 w-3" />
+                            Dilindungi
+                          </span>
                         </div>
                       )}
                     </td>
@@ -649,13 +666,16 @@ export default function UserManagement({ initialData }: Props) {
 
           <button
             type="button"
-            disabled={currentPage === 1}
+            disabled={safeCurrentPage === 1}
             onClick={() =>
-              setCurrentPage((page) => Math.max(1, page - 1))
+              setCurrentPage((page) =>
+                Math.max(1, Math.min(page, totalPages) - 1)
+              )
             }
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-2xs transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#0878B9] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600"
           >
-            Sebelumnya
+            <ChevronLeft className="h-3.5 w-3.5" />
+            <span>Sebelumnya</span>
           </button>
 
           <div className="flex items-center gap-1">
@@ -668,7 +688,7 @@ export default function UserManagement({ initialData }: Props) {
                 return (
                   page === 1 ||
                   page === totalPages ||
-                  Math.abs(page - currentPage) <= 1
+                  Math.abs(page - safeCurrentPage) <= 1
                 );
               })
               .map((page, index, pages) => {
@@ -686,10 +706,10 @@ export default function UserManagement({ initialData }: Props) {
                     <button
                       type="button"
                       onClick={() => setCurrentPage(page)}
-                      className={`h-9 min-w-9 rounded-lg px-3 text-sm font-semibold transition ${
-                        currentPage === page
-                          ? "bg-[var(--bps-blue)] text-white shadow-sm"
-                          : "text-slate-600 hover:bg-slate-100"
+                      className={`h-9 min-w-9 rounded-xl px-3 text-xs font-semibold transition-all ${
+                        safeCurrentPage === page
+                          ? "bg-gradient-to-r from-[#0878B9] to-[#102F68] text-white shadow-md shadow-blue-900/15"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                       }`}
                     >
                       {page}
@@ -703,15 +723,16 @@ export default function UserManagement({ initialData }: Props) {
 
           <button
             type="button"
-            disabled={currentPage === totalPages}
+            disabled={safeCurrentPage === totalPages}
             onClick={() =>
               setCurrentPage((page) =>
-                Math.min(totalPages, page + 1)
+                Math.min(totalPages, Math.min(page, totalPages) + 1)
               )
             }
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-2xs transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#0878B9] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600"
           >
-            Berikutnya
+            <span>Berikutnya</span>
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
 
         </div>
@@ -728,7 +749,15 @@ export default function UserManagement({ initialData }: Props) {
                   {permissionTarget.pegawai?.nama_lengkap ?? permissionTarget.user_name} · NIP {permissionTarget.pegawai?.nip ?? "-"}
                 </p>
               </div>
-              <button type="button" disabled={isPending} onClick={() => setPermissionTarget(null)} className="text-xl text-slate-400 hover:text-slate-700 disabled:opacity-50" aria-label="Tutup">×</button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setPermissionTarget(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+                aria-label="Tutup"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
             <div className="max-h-[65vh] overflow-y-auto p-6">
@@ -764,9 +793,24 @@ export default function UserManagement({ initialData }: Props) {
               )}
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
-              <button type="button" disabled={isPending} onClick={() => setPermissionTarget(null)} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Batal</button>
-              <button type="button" disabled={isPending || permissionLoading || permissionRows.length === 0} onClick={handleSavePermissions} className="rounded-lg bg-[var(--bps-blue)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--bps-navy)] disabled:cursor-not-allowed disabled:opacity-50">{isPending ? "Menyimpan..." : "Simpan Izin"}</button>
+            <div className="flex justify-end gap-2.5 border-t border-slate-200 px-6 py-4">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setPermissionTarget(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition-all hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isPending || permissionLoading || permissionRows.length === 0}
+                onClick={handleSavePermissions}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0878B9] to-[#102F68] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/15 transition-all hover:-translate-y-0.5 hover:from-[#0A88D1] hover:to-[#174086] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                <span>{isPending ? "Menyimpan..." : "Simpan Izin"}</span>
+              </button>
             </div>
           </div>
         </div>
@@ -831,7 +875,7 @@ export default function UserManagement({ initialData }: Props) {
                 type="button"
                 disabled={isPending}
                 onClick={() => setDeleteTarget(null)}
-                className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition-all hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
               >
                 Batal
               </button>
@@ -840,9 +884,10 @@ export default function UserManagement({ initialData }: Props) {
                 type="button"
                 disabled={isPending}
                 onClick={handleDelete}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-red-600/20 transition-all hover:-translate-y-0.5 hover:from-red-500 hover:to-rose-500 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isPending ? "Menghapus..." : "Ya, Hapus"}
+                <Trash2 className="h-4 w-4" />
+                <span>{isPending ? "Menghapus..." : "Ya, Hapus"}</span>
               </button>
             </div>
 
@@ -874,9 +919,10 @@ export default function UserManagement({ initialData }: Props) {
                 type="button"
                 disabled={isPending}
                 onClick={() => setShowForm(false)}
-                className="text-xl text-slate-400 hover:text-slate-700 disabled:opacity-50"
+                aria-label="Tutup modal"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
               >
-                ×
+                <X className="h-4 w-4" />
               </button>
 
             </div>
@@ -1022,13 +1068,13 @@ export default function UserManagement({ initialData }: Props) {
                   Role akun otomatis ditetapkan sebagai Pegawai.
                 </span>
 
-                <div className="flex gap-3">
+                <div className="flex gap-2.5">
 
                   <button
                     type="button"
                     disabled={isPending}
                     onClick={() => setShowForm(false)}
-                    className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition-all hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
                   >
                     Batal
                   </button>
@@ -1036,13 +1082,16 @@ export default function UserManagement({ initialData }: Props) {
                   <button
                     type="submit"
                     disabled={isPending}
-                    className="rounded-lg bg-[var(--bps-blue)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--bps-navy)] disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0878B9] to-[#102F68] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-900/15 transition-all hover:-translate-y-0.5 hover:from-[#0A88D1] hover:to-[#174086] hover:shadow-lg disabled:opacity-50"
                   >
-                    {isPending
-                      ? "Menyimpan..."
-                      : editingUser
-                        ? "Simpan Perubahan"
-                        : "Tambah Pengguna"}
+                    <Save className="h-4 w-4" />
+                    <span>
+                      {isPending
+                        ? "Menyimpan..."
+                        : editingUser
+                          ? "Simpan Perubahan"
+                          : "Tambah Pengguna"}
+                    </span>
                   </button>
 
                 </div>
@@ -1072,11 +1121,11 @@ function StatisticCard({
   description: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm text-slate-500">{title}</p>
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+      <p className="text-sm font-medium text-slate-500">{title}</p>
 
-      <p className="mt-2 text-3xl font-bold text-[var(--bps-navy)]">
-        {value}
+      <p className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--bps-navy)]">
+        {value.toLocaleString("id-ID")}
       </p>
 
       <p className="mt-1 text-xs text-slate-400">

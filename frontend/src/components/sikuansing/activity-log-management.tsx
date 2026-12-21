@@ -1,28 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  Search,
+} from "lucide-react";
 
-import type {
-  ActivityLog,
-  ActivityLogData,
-} from "@/types/activity-log";
+import type { ActivityLogData } from "@/types/activity-log";
 
 interface Props {
   initialData: ActivityLogData;
 }
 
 const PAGE_SIZE = 10;
-
-function formatDate(date: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(new Date(date));
-}
 
 function formatShortDate(date: string) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -158,17 +150,20 @@ export default function ActivityLogManagement({
 
           {/* Filters */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <input
-              type="search"
-              placeholder="Cari pengguna atau aktivitas..."
-              value={search}
-              onChange={(event) =>
-                handleFilterChange(() =>
-                  setSearch(event.target.value)
-                )
-              }
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-[var(--bps-blue)]"
-            />
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                placeholder="Cari pengguna atau aktivitas..."
+                value={search}
+                onChange={(event) =>
+                  handleFilterChange(() =>
+                    setSearch(event.target.value)
+                  )
+                }
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-4 text-sm outline-none transition-all focus:border-[#0878B9] focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+              />
+            </div>
 
             <select
               value={applicationFilter}
@@ -177,7 +172,7 @@ export default function ActivityLogManagement({
                   setApplicationFilter(event.target.value)
                 )
               }
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-[var(--bps-blue)]"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm outline-none transition-all focus:border-[#0878B9] focus:bg-white focus:ring-4 focus:ring-blue-500/10"
             >
               <option value="all">Semua Aplikasi</option>
 
@@ -196,7 +191,7 @@ export default function ActivityLogManagement({
                   setStartDate(event.target.value)
                 )
               }
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-[var(--bps-blue)]"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm outline-none transition-all focus:border-[#0878B9] focus:bg-white focus:ring-4 focus:ring-blue-500/10"
               aria-label="Tanggal mulai"
             />
 
@@ -208,7 +203,7 @@ export default function ActivityLogManagement({
                   setEndDate(event.target.value)
                 )
               }
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-[var(--bps-blue)]"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm outline-none transition-all focus:border-[#0878B9] focus:bg-white focus:ring-4 focus:ring-blue-500/10"
               aria-label="Tanggal akhir"
             />
           </div>
@@ -217,9 +212,10 @@ export default function ActivityLogManagement({
             <button
               type="button"
               onClick={resetFilters}
-              className="text-xs font-semibold text-[var(--bps-blue)] hover:underline"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200/80 bg-blue-50/80 px-3.5 py-1.5 text-xs font-semibold text-[#0878B9] transition-all duration-150 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-100 active:translate-y-0"
             >
-              Reset Filter
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset Filter</span>
             </button>
           </div>
         </div>
@@ -267,8 +263,20 @@ export default function ActivityLogManagement({
                     </span>
                   </td>
 
-                  <td className="px-5 py-4 text-slate-600">
-                    {log.activity}
+                  <td className="px-5 py-4">
+                    <span
+                      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+                        log.activity === "login"
+                          ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
+                          : log.activity === "logout"
+                            ? "bg-slate-100 text-slate-600 ring-1 ring-slate-200/70"
+                            : log.activity === "revoked"
+                              ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200/70"
+                              : "bg-red-50 text-red-700 ring-1 ring-red-200/70"
+                      }`}
+                    >
+                      {log.activity}
+                    </span>
                   </td>
 
                   <td className="px-5 py-4">
@@ -313,29 +321,33 @@ export default function ActivityLogManagement({
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               disabled={currentPage === 1}
               onClick={() =>
                 setCurrentPage((page) => Math.max(1, page - 1))
               }
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-2xs transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#0878B9] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Sebelumnya
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>Sebelumnya</span>
             </button>
 
-            <span className="px-2 text-xs text-slate-600">
+            <span className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
               {currentPage} / {totalPages}
             </span>
 
             <button
+              type="button"
               disabled={currentPage >= totalPages}
               onClick={() =>
                 setCurrentPage((page) =>
                   Math.min(totalPages, page + 1)
                 )
               }
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 shadow-2xs transition-all hover:border-blue-200 hover:bg-blue-50 hover:text-[#0878B9] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Selanjutnya
+              <span>Selanjutnya</span>
+              <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -354,10 +366,10 @@ function StatisticCard({
   description: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm text-slate-500">{title}</p>
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+      <p className="text-sm font-medium text-slate-500">{title}</p>
 
-      <p className="mt-2 text-3xl font-bold text-[var(--bps-navy)]">
+      <p className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--bps-navy)]">
         {value.toLocaleString("id-ID")}
       </p>
 

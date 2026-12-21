@@ -10,6 +10,29 @@ import type {
   ActivityLogData,
 } from "@/types/activity-log";
 
+interface SessionRelation {
+  user_id: string;
+  application_id: string;
+  users: { user_name: string } | { user_name: string }[] | null;
+  applications:
+    | { application_name: string }
+    | { application_name: string }[]
+    | null;
+}
+
+interface SessionLogRow {
+  user_session_log_id: string;
+  user_session_id: string;
+  time_log: string;
+  activity: string;
+  user_sessions: SessionRelation | SessionRelation[] | null;
+}
+
+function pickFirst<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
 export async function getActivityLogs(): Promise<ActivityLogData> {
   await requireAdminHub();
 
@@ -41,17 +64,19 @@ export async function getActivityLogs(): Promise<ActivityLogData> {
     throw new Error("Gagal mengambil data log aktivitas.");
   }
 
-  const logs: ActivityLog[] = (data ?? []).map((item: any) => {
-    const session = item.user_sessions;
+  const rows = (data ?? []) as unknown as SessionLogRow[];
+  const logs: ActivityLog[] = rows.map((item) => {
+    const session = pickFirst(item.user_sessions);
+    const user = pickFirst(session?.users);
+    const application = pickFirst(session?.applications);
 
     return {
       user_session_log_id: item.user_session_log_id,
       user_session_id: item.user_session_id,
       time_log: item.time_log,
       activity: item.activity,
-      user_name: session?.users?.user_name ?? "-",
-      application_name:
-        session?.applications?.application_name ?? "-",
+      user_name: user?.user_name ?? "-",
+      application_name: application?.application_name ?? "-",
     };
   });
 

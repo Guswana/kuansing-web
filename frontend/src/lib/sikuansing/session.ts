@@ -180,6 +180,34 @@ export async function createAdminHubSession(
 
   const applicationId = await getSikuansingApplicationId();
 
+  // Pastikan sesi aktif lama (kedaluwarsa atau dari aplikasi lain) dinonaktifkan terlebih dahulu
+  // agar constraint satu sesi aktif global (uq_user_sessions_one_active_per_user) selalu terjaga.
+  const { data: priorSessions } = await supabase
+    .from("user_sessions")
+    .select("user_session_id, expires_at")
+    .eq("user_id", userId)
+    .eq("user_session_status", "active");
+
+  if (priorSessions && priorSessions.length > 0) {
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    for (const prev of priorSessions) {
+      const isExpired = new Date(prev.expires_at).getTime() <= nowMs;
+      await supabase
+        .from("user_sessions")
+        .update({
+          user_session_status: "non_active",
+          last_activity_at: nowIso,
+        })
+        .eq("user_session_id", prev.user_session_id);
+      await supabase.from("session_logs").insert({
+        user_session_id: prev.user_session_id,
+        time_log: nowIso,
+        activity: isExpired ? "expired" : "revoked",
+      });
+    }
+  }
+
   const now = new Date();
 
   const expiresAt = new Date(

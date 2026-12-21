@@ -3,6 +3,8 @@ PAKET MIGRASI SUPABASE
 URUTAN:
 1. Jalankan schema_supabase.sql pada Supabase SQL Editor.
 2. Jalankan seed_supabase.sql.
+3. Jalankan grant_service_role.sql.
+4. Jalankan migrate_sijalur_to_sikuansing.sql untuk menyatukan database SIJALUR ke tabel SIKUANSING (user_pegawai & user_pegawai_authenticator) serta menghapus tabel lama (pegawai & pegawai_mfa).
 
 DATA:
 - Jabatan: 17
