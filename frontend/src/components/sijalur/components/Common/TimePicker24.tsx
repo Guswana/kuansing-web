@@ -330,7 +330,7 @@ export function TimePicker24({
               ref={menuRef}
               role="dialog"
               aria-label={ariaLabel}
-              className={`no-print fixed z-[90] ${
+              className={`sijalur-portal no-print fixed z-[90] ${
                 isMobileSheet
                   ? 'inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] mx-auto max-w-sm animate-modal-in'
                   : menuPos.openUpward

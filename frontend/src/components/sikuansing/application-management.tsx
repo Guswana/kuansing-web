@@ -135,7 +135,7 @@ export default function ApplicationManagement({ initialData }: Props) {
               placeholder="Cari nama aplikasi, URL, admin..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-4 text-sm outline-none transition-all focus:border-[#0878B9] focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 focus:border-[#0878B9] focus:ring-4 focus:ring-blue-500/10"
             />
           </div>
         </div>

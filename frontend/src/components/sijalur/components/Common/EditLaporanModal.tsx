@@ -309,7 +309,7 @@ export function EditLaporanModal({
 
   return createPortal(
     <div
-      className={`no-print fixed inset-0 z-50 flex items-end justify-center p-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4 ${
+      className={`sijalur-portal no-print fixed inset-0 z-50 flex items-end justify-center p-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4 ${
         closing ? 'animate-backdrop-out pointer-events-none' : 'animate-backdrop-in'
       }`}
       style={{ backgroundColor: 'rgba(12, 18, 29, 0.54)' }}

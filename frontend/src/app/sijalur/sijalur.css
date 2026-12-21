@@ -4,7 +4,9 @@
    ============================================================================ */
 
 .sijalur-root,
-.sijalur-root[data-theme="light"] {
+.sijalur-root[data-theme="light"],
+.sijalur-portal,
+:root[data-sijalur-theme="light"] .sijalur-portal {
   color-scheme: light;
 
   /* Soft Sky-Mist Blue × Silk Pearl × Cool Slate Gray (Pagi – Sore, Tidak Silau) */
@@ -26,22 +28,22 @@
   --surface-solid: #F5F8FC;
   --surface-secondary: #E4ECF5;
   --surface-tertiary: #D7E3F0;
-  --surface-hover: rgba(45, 110, 196, 0.075);
-  --surface-selected: rgba(45, 110, 196, 0.13);
+  --surface-hover: rgba(45, 110, 196, 0.09);
+  --surface-selected: rgba(45, 110, 196, 0.14);
 
-  /* Crisp Nearly-Opaque Dropdown Surface (Anti-Membayang + Soft Blue Pearl) */
-  --dropdown-bg: rgba(246, 249, 253, 0.985);
-  --dropdown-border: rgba(37, 86, 148, 0.16);
+  /* Crisp Solid-Pearl Dropdown Surface (Kontras Tinggi & Anti-Membayang) */
+  --dropdown-bg: rgba(255, 255, 255, 0.99);
+  --dropdown-border: rgba(24, 58, 108, 0.18);
   --dropdown-shadow:
-    0 16px 36px rgba(18, 42, 76, 0.12),
-    0 4px 12px rgba(18, 42, 76, 0.06),
-    0 0 0 1px rgba(255, 255, 255, 0.72) inset;
+    0 20px 44px rgba(15, 34, 64, 0.16),
+    0 6px 16px rgba(15, 34, 64, 0.08),
+    0 0 0 1px rgba(255, 255, 255, 0.85) inset;
 
   /* Soft Navy-Slate Ink — WCAG AA/AAA Verified */
-  --ink-primary: #182538;       /* 14.1:1 on #F5F8FC */
-  --ink-secondary: #465872;     /* 7.0:1 on #F5F8FC */
-  --ink-tertiary: #5E708A;      /* 4.8:1 on #F5F8FC */
-  --ink-placeholder: #6B7D96;   /* 4.5:1 on #F5F8FC */
+  --ink-primary: #0F1E34;       /* 15.8:1 on #FFFFFF */
+  --ink-secondary: #3B4E68;     /* 8.1:1 on #FFFFFF */
+  --ink-tertiary: #52657F;      /* 5.6:1 on #FFFFFF */
+  --ink-placeholder: #647791;   /* 4.6:1 on #FFFFFF */
 
   /* Hairline Separators & Specular Edges */
   --separator: rgba(24, 48, 84, 0.105);
@@ -93,7 +95,9 @@
     0 1px 3px rgba(18, 42, 76, 0.045);
 }
 
-.sijalur-root[data-theme="dark"] {
+.sijalur-root[data-theme="dark"],
+.sijalur-portal[data-theme="dark"],
+:root[data-sijalur-theme="dark"] .sijalur-portal {
   color-scheme: dark;
 
   --surface-canvas: #0C121D;
@@ -197,6 +201,31 @@
   line-height: 1.45;
   overflow-x: clip;
   transition: background-color 380ms cubic-bezier(0.16, 1, 0.3, 1), color 260ms ease;
+}
+
+.sijalur-portal {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: var(--ink-primary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.sijalur-portal input::placeholder,
+.sijalur-portal textarea::placeholder {
+  color: var(--ink-placeholder);
+  opacity: 1;
+}
+
+.sijalur-portal .divide-y > :not(:first-child) {
+  border-color: var(--separator);
+}
+
+.sijalur-root[data-theme="dark"] select option,
+:root[data-sijalur-theme="dark"] .sijalur-portal select option {
+  background-color: #162033;
+  color: #F0F5FC;
 }
 
 #print-portal-root.sijalur-root {
@@ -1181,13 +1210,17 @@
 
 @media (prefers-contrast: more) {
   .sijalur-root,
-  .sijalur-root[data-theme="light"] {
+  .sijalur-root[data-theme="light"],
+  .sijalur-portal,
+  :root[data-sijalur-theme="light"] .sijalur-portal {
     --separator: rgba(26, 23, 38, 0.38);
     --separator-strong: rgba(26, 23, 38, 0.70);
     --glass-border: #1A1726;
   }
 
-  .sijalur-root[data-theme="dark"] {
+  .sijalur-root[data-theme="dark"],
+  .sijalur-portal[data-theme="dark"],
+  :root[data-sijalur-theme="dark"] .sijalur-portal {
     --separator: rgba(245, 244, 250, 0.38);
     --separator-strong: rgba(245, 244, 250, 0.70);
     --glass-border: #F5F4FA;

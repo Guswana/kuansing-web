@@ -118,7 +118,7 @@ export function GlassSelect({
     const desiredHeight = Math.min(340, Math.max(160, options.length * 54 + (searchable ? 56 : 16)))
     const openUpward = spaceBelow < Math.min(desiredHeight, 240) && spaceAbove > spaceBelow
     const maxHeight = Math.max(140, Math.min(340, openUpward ? spaceAbove - 8 : spaceBelow - 8))
-    const width = Math.min(Math.max(rect.width, 240), viewportW - 24)
+    const width = Math.min(Math.max(rect.width, 280), viewportW - 24)
     const left = Math.min(Math.max(12, rect.left), viewportW - width - 12)
     const top = openUpward ? rect.top - 8 : rect.bottom + 8
 
@@ -283,7 +283,7 @@ export function GlassSelect({
         createPortal(
           <div
             ref={menuRef}
-            className={`no-print fixed z-[90] ${
+            className={`sijalur-portal no-print fixed z-[90] ${
               menuPos.openUpward ? 'animate-dropdown-up' : 'animate-dropdown-in'
             }`}
             style={{
@@ -422,8 +422,8 @@ export function GlassSelect({
                               </div>
                               {opt.subtitle && (
                                 <p
-                                  className="truncate text-xs"
-                                  style={{ color: 'var(--ink-tertiary)' }}
+                                  className="truncate text-xs font-medium"
+                                  style={{ color: 'var(--ink-secondary)' }}
                                 >
                                   {opt.subtitle}
                                 </p>

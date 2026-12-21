@@ -935,7 +935,7 @@ export function RekapCeklisModule({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="no-print animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center p-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4"
+            className="sijalur-portal no-print animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center p-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4"
             style={{ backgroundColor: 'rgba(12, 18, 29, 0.50)' }}
             role="dialog"
             aria-modal="true"
@@ -1093,7 +1093,7 @@ export function RekapCeklisModule({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="no-print animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center p-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4"
+            className="sijalur-portal no-print animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center p-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center sm:p-4"
             style={{ backgroundColor: 'rgba(12, 18, 29, 0.50)' }}
             role="dialog"
             aria-modal="true"
