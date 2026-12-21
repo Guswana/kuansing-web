@@ -24,7 +24,6 @@ ON CONFLICT DO NOTHING;
 
 
 INSERT INTO user_pegawai_golongan (user_pegawai_golongan_id, user_pegawai_golongan_nama) VALUES
-    ('cb33e2e3-2d4d-4e5e-87a1-b5c14578df63', 'user_pegawai_golongan_nama'),
     ('975b48c3-4468-4da0-8d75-89f05e1022a7', 'II.c'),
     ('825d22b8-680d-4f12-935a-42abcb4c1214', 'II.d'),
     ('5f59e8f5-0a77-432b-a44a-eb349c4d5190', 'III'),
